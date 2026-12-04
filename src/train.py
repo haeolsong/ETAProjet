@@ -103,6 +103,8 @@ INTERVAL = (0.1, 0.9)
 # 이날부터의 수집분은 최종 검증용이다. 피처·설정을 고르는 동안(기본 실행, --weekly)에는 보지 않고,
 # --final 로 한 번만 잰다. 고르면서 본 구간의 성능은 낙관적이기 때문이다.
 HOLDOUT_START = pd.Timestamp("2026-11-14")
+# 최종 검증 구간의 끝(이 날 미만). 11-29·11-30 은 수집 누락이고, 12월 수집분은 검증에 넣지 않는다.
+HOLDOUT_END = pd.Timestamp("2026-11-29")
 
 
 def split_by_time(df: pd.DataFrame, test_frac: float) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -293,7 +295,10 @@ def main() -> None:
         print(f"부분집합: {subset} {len(df):,}행\n")
 
     if args.final:
-        train, test = df[df["sched_time"] < HOLDOUT_START], df[df["sched_time"] >= HOLDOUT_START]
+        train, test = (
+            df[df["sched_time"] < HOLDOUT_START],
+            df[df["sched_time"].between(HOLDOUT_START, HOLDOUT_END, inclusive="left")],
+        )
         if test.empty:
             sys.exit(f"{HOLDOUT_START:%m-%d} 이후 수집분이 없다. 수집·전처리 후 다시 실행한다.")
         subset += " · 최종검증"
